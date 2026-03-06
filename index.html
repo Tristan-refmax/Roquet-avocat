@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Le Jeu du SEO</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f0f7f7;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 30px 20px;
+    }
+
+    .container {
+      width: 520px;
+      position: relative;
+    }
+
+    .title {
+      text-align: center;
+      font-size: 38px;
+      font-weight: 900;
+      margin-bottom: 30px;
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    .title span { color: #ff4d4d; }
+
+    .rocket {
+      position: absolute;
+      top: 70px;
+      left: 30px;
+      font-size: 40px;
+      opacity: 0;
+      transform: translate(-20px, 20px) rotate(-30deg);
+    }
+
+    .flag {
+      position: absolute;
+      bottom: 20px;
+      right: 60px;
+      font-size: 36px;
+      opacity: 0;
+      transform: scale(0);
+    }
+
+    .path-container {
+      position: relative;
+      padding-top: 20px;
+    }
+
+    /* The vertical connector line */
+    .connector-line {
+      position: absolute;
+      left: 50%;
+      top: 80px;
+      width: 3px;
+      height: 0;
+      background: linear-gradient(to bottom, #ff4d4d, #ff8a80, #ffab91, #ffe0b2);
+      transform: translateX(-50%);
+      transition: height 2s ease-out;
+      z-index: 0;
+      border-radius: 2px;
+    }
+    .connector-line.active {
+      height: calc(100% - 80px);
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+      opacity: 0;
+      transform: translateX(-40px);
+      position: relative;
+      z-index: 1;
+    }
+    .step.from-right {
+      transform: translateX(40px);
+    }
+    .step.visible {
+      opacity: 1;
+      transform: translateX(0);
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .step-row {
+      display: flex;
+      width: 100%;
+      gap: 14px;
+    }
+    .step-row.center { justify-content: center; }
+    .step-row.left { justify-content: flex-start; padding-left: 20px; }
+    .step-row.right { justify-content: flex-end; padding-right: 20px; }
+    .step-row.split { justify-content: space-between; padding: 0 20px; }
+
+    .card {
+      background: #ff4d4d;
+      color: white;
+      border-radius: 16px;
+      padding: 16px 22px;
+      min-width: 180px;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(255, 77, 77, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    .card.white {
+      background: white;
+      color: #333;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      border: 1px solid #e8e8e8;
+    }
+    .card.white::before { display: none; }
+
+    .card .level {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.8;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card .label {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Dot connectors */
+    .dot {
+      width: 14px;
+      height: 14px;
+      background: #ff4d4d;
+      border-radius: 50%;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%) scale(0);
+      z-index: 2;
+      box-shadow: 0 0 0 4px rgba(255, 77, 77, 0.2);
+    }
+    .dot.visible {
+      transform: translateX(-50%) scale(1);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Pulse animation for active dot */
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 4px rgba(255, 77, 77, 0.3); }
+      50% { box-shadow: 0 0 0 8px rgba(255, 77, 77, 0.1); }
+      100% { box-shadow: 0 0 0 4px rgba(255, 77, 77, 0.3); }
+    }
+    .dot.pulse { animation: pulse 1.5s infinite; }
+
+    /* Play button */
+    #playBtn {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #ff4d4d;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(255, 77, 77, 0.4);
+      transition: all 0.2s;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #playBtn:hover { transform: scale(1.1); }
+    #playBtn.hidden { opacity: 0; pointer-events: none; }
+
+    /* Animated elements */
+    .title.visible {
+      opacity: 1;
+      transform: translateY(0);
+      transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .rocket.visible {
+      opacity: 1;
+      transform: translate(0, 0) rotate(-30deg);
+      transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .flag.visible {
+      opacity: 1;
+      transform: scale(1);
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Arrow connectors between rows */
+    .arrow-down {
+      text-align: center;
+      font-size: 20px;
+      color: #ff8a80;
+      opacity: 0;
+      margin: 2px 0;
+      height: 16px;
+      line-height: 16px;
+    }
+    .arrow-down.visible {
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="title">Le Jeu du <span>SEO</span></h1>
+    <div class="rocket">&#128640;</div>
+
+    <div class="path-container">
+      <!-- Row 1: Levels 1 & 2 -->
+      <div class="step" data-step="1">
+        <div class="step-row split">
+          <div class="card">
+            <div class="level">Niveau 1</div>
+            <div class="label">Audit<br>du site</div>
+          </div>
+          <div class="card">
+            <div class="level">Niveau 2</div>
+            <div class="label">Optimisation<br>du site</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="1">&#9660;</div>
+
+      <!-- Row 2: Level 3 -->
+      <div class="step from-right" data-step="2">
+        <div class="step-row right">
+          <div class="card">
+            <div class="level">Niveau 3</div>
+            <div class="label">Analyse<br>concurrentielle</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="2">&#9660;</div>
+
+      <!-- Row 3: Levels 4 & 5 -->
+      <div class="step" data-step="3">
+        <div class="step-row split">
+          <div class="card white">
+            <div class="level">Niveau 5</div>
+            <div class="label">Recherche de<br>mots-cl&eacute;s</div>
+          </div>
+          <div class="card white">
+            <div class="level">Niveau 4</div>
+            <div class="label">&Eacute;tude<br>des clients</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="3">&#9660;</div>
+
+      <!-- Row 4: Level 6 -->
+      <div class="step" data-step="4">
+        <div class="step-row left">
+          <div class="card white">
+            <div class="level">Niveau 6</div>
+            <div class="label">Production<br>de contenu</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="4">&#9660;</div>
+
+      <!-- Row 5: Level 7 -->
+      <div class="step" data-step="5">
+        <div class="step-row left">
+          <div class="card white">
+            <div class="level">Niveau 7</div>
+            <div class="label">Acquisition<br>de liens</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="5">&#9660;</div>
+
+      <!-- Row 6: Level 8 -->
+      <div class="step from-right" data-step="6">
+        <div class="step-row center">
+          <div class="card white">
+            <div class="level">Niveau 8</div>
+            <div class="label">Reporting<br>performance</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down" data-arrow="6">&#9660;</div>
+
+      <!-- Row 7: Level 9 -->
+      <div class="step from-right" data-step="7">
+        <div class="step-row right">
+          <div class="card white">
+            <div class="level">Niveau 9</div>
+            <div class="label">Optimisation<br>du contenu</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flag">&#127937;</div>
+  </div>
+
+  <button id="playBtn">&#9654;</button>
+
+  <script>
+    const steps = document.querySelectorAll('.step');
+    const arrows = document.querySelectorAll('.arrow-down');
+    const title = document.querySelector('.title');
+    const rocket = document.querySelector('.rocket');
+    const flag = document.querySelector('.flag');
+    const playBtn = document.getElementById('playBtn');
+
+    let currentStep = 0;
+    let playing = false;
+
+    function animateSequence() {
+      if (playing) return;
+      playing = true;
+      playBtn.classList.add('hidden');
+
+      // Reset
+      steps.forEach(s => s.classList.remove('visible'));
+      arrows.forEach(a => a.classList.remove('visible'));
+      title.classList.remove('visible');
+      rocket.classList.remove('visible');
+      flag.classList.remove('visible');
+
+      const timeline = [
+        () => title.classList.add('visible'),
+        () => rocket.classList.add('visible'),
+        () => { steps[0].classList.add('visible'); },
+        () => { arrows[0].classList.add('visible'); },
+        () => { steps[1].classList.add('visible'); },
+        () => { arrows[1].classList.add('visible'); },
+        () => { steps[2].classList.add('visible'); },
+        () => { arrows[2].classList.add('visible'); },
+        () => { steps[3].classList.add('visible'); },
+        () => { arrows[3].classList.add('visible'); },
+        () => { steps[4].classList.add('visible'); },
+        () => { arrows[4].classList.add('visible'); },
+        () => { steps[5].classList.add('visible'); },
+        () => { arrows[5].classList.add('visible'); },
+        () => { steps[6].classList.add('visible'); },
+        () => flag.classList.add('visible'),
+      ];
+
+      let i = 0;
+      const interval = setInterval(() => {
+        if (i < timeline.length) {
+          timeline[i]();
+          i++;
+        } else {
+          clearInterval(interval);
+          setTimeout(() => {
+            playing = false;
+            playBtn.classList.remove('hidden');
+          }, 2000);
+        }
+      }, 350);
+    }
+
+    playBtn.addEventListener('click', animateSequence);
+
+    // Auto-play on load after a short delay
+    setTimeout(animateSequence, 500);
+  </script>
+</body>
+</html>
